@@ -1,1 +1,97 @@
-print("apple")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local gameplay = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Gameplay")
+local coinCollected = gameplay:WaitForChild("CoinCollected")
+local coinsStarted = gameplay:WaitForChild("CoinsStarted")
+
+-- SETTINGS
+local GOAL = 50         -- Coins to auto-reset
+local enabled = false  -- Auto-reset toggle
+local collected = 0    -- Coins collected this round
+local cooldown = false -- Prevent double resets
+
+-- GUI CREATION
+local gui = Instance.new("ScreenGui")
+gui.Name = "AutoResetGUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- Toggle Button
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0, 220, 0, 50)
+toggleBtn.Position = UDim2.new(0.5, -110, 0.75, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleBtn.Font = Enum.Font.SourceSansBold
+toggleBtn.TextSize = 22
+toggleBtn.Text = "Auto Reset: OFF"
+toggleBtn.Parent = gui
+
+-- Kill Button
+local killBtn = Instance.new("TextButton")
+killBtn.Size = UDim2.new(0, 220, 0, 40)
+killBtn.Position = UDim2.new(0.5, -110, 0.75, 60)
+killBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+killBtn.TextColor3 = Color3.fromRGB(1, 0.3, 0.3)
+killBtn.Font = Enum.Font.SourceSansBold
+killBtn.TextSize = 18
+killBtn.Text = "KILL GUI"
+killBtn.Parent = gui
+
+-- TOGGLE LOGIC
+toggleBtn.MouseButton1Click:Connect(function()
+    enabled = not enabled
+    if enabled then
+        toggleBtn.Text = ("Auto Reset: ON (%d/%d)"):format(collected, GOAL)
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(60, 200, 60)
+    else
+        toggleBtn.Text = "Auto Reset: OFF"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+    end
+end)
+
+-- KILL GUI LOGIC
+killBtn.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+-- RESET COUNTER AT ROUND START
+coinsStarted.OnClientEvent:Connect(function()
+    collected = 0
+    if enabled then
+        toggleBtn.Text = ("Auto Reset: ON (%d/%d)"):format(collected, GOAL)
+    end
+end)
+
+-- COUNT COINS AND AUTO-RESET
+coinCollected.OnClientEvent:Connect(function()
+    if not enabled or cooldown then return end
+
+    -- Safety check
+    if type(collected) ~= "number" then
+        collected = 0
+    end
+
+    -- Increment counter
+    collected = collected + 1
+    toggleBtn.Text = ("Auto Reset: ON (%d/%d)"):format(collected, GOAL)
+
+    -- Auto-reset when goal reached
+    if collected >= GOAL then
+        cooldown = true
+        collected = 0
+        toggleBtn.Text = ("Auto Reset: ON (%d/%d)"):format(collected, GOAL)
+
+        local character = player.Character
+        if character then
+            character:BreakJoints() -- MM2-safe reset
+        end
+
+        -- Delay to prevent double-reset
+        task.delay(2, function()
+            cooldown = false
+        end)
+    end
+end)
